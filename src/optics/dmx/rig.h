@@ -2,24 +2,17 @@
 
 #include "paradigm.h"
 
+#define DMX_FRAME_SIZE 512
 
 namespace euclid {
 class Fixture : public Name {
 protected:
-    Coordinate bottom_left_watch_point; // inclusive
-    Coordinate upper_right_watch_point; // exclusive
-    int width;
-    int height;
-    int point_count;
+    Coordinate watch_point;
     int address;
 
 public:
-    Fixture(Coordinate bottom_left_watch_point, Coordinate upper_right_watch_point, int address) :
-        bottom_left_watch_point{bottom_left_watch_point},
-        upper_right_watch_point{upper_right_watch_point},
-        width{upper_right_watch_point.x - bottom_left_watch_point.x},
-        height{upper_right_watch_point.y - bottom_left_watch_point.y},
-        point_count{width * height},
+    Fixture(Coordinate watch_point, int address) :
+        watch_point{watch_point},
         address{address} {
     }
 
@@ -40,14 +33,24 @@ public:
     }
 
     uptr<Signal<int>> interpret(Lattice &lattice) {
+        // accounts for dmx offset
+        // our buffer starts at index 0, but dmx addresses start at 1
+        // fixture definitions should write to their expected dmx address
+        // this block manages the offset so we can transmit a 512 byte buffer
+
         auto dmx_frame = mkuptr<Signal<int>>();
-        while (dmx_frame->size() < 512) {
+        while (dmx_frame->size() <= DMX_FRAME_SIZE) {
             dmx_frame->push_back(0);
         }
         for (auto &fixture: fixtures) {
             fixture->interpret(lattice, *dmx_frame);
         }
-        return dmx_frame;
+        auto output_frame = mkuptr<Signal<int>>();
+        for (int i = 1; i <= DMX_FRAME_SIZE; i++) {
+            output_frame->push_back(dmx_frame->get_sample(i));
+        }
+
+        return output_frame;
     }
 };
 }

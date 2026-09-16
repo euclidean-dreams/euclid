@@ -19,10 +19,12 @@ using namespace cosmology;
 ///////////
 
 namespace euclid {
-
 extern int render_width;
 extern int render_height;
 
 extern bool running;
 
+// dmx settings want values 0-255
+extern int DMX_DIMMER;
+extern int DMX_STROBE;
 }

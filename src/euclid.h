@@ -1,8 +1,11 @@
 #pragma once
 
+#include <iostream>
+
 #include "paradigm.h"
 #include "perception/equalizer.h"
 #include "cosmology.h"
+#include "optics/dmx/sixpar.h"
 
 // acoustics
 #ifdef SDL_AUDIO
@@ -38,9 +41,11 @@
 #endif
 #ifdef QUETZAL
 
+#include <pigpio.h>
 #include "optics/dmx/rig.h"
 #include "optics/dmx/vivid.h"
 #include "optics/quetzal.h"
+#include "volitia/helm_bond.h"
 
 #endif
 
@@ -49,6 +54,8 @@ int RENDER_TICK_INTERVAL = 9000;
 int render_width;
 int render_height;
 bool running = true;
+int DMX_DIMMER = 0;
+int DMX_STROBE = 0;
 
 uptr<Equalizer> equalizer;
 uptr<FourierTransform> fourier_transform;
@@ -73,6 +80,10 @@ SDL_Renderer *renderer;
 #ifdef QUETZAL
 uptr<Rig> rig;
 uptr<Quetzal> quetzal;
+sptr<Arbiter<Heading>> heading_arbiter;
+uptr<HelmBond> helm_bond;
+uptr<std::thread> volitia_thread;
+
 #endif
 
 uint64_t last_render_time = 0;
@@ -80,6 +91,7 @@ uint64_t last_render_time = 0;
 class Euclid : public Name {
 private:
     bool already_logged_first_audio_signal = false;
+    int tick = 0;
 
     void process_input() {
         auto audio = audio_input->ring_buffer.get_next_signal();
@@ -90,6 +102,25 @@ private:
                          audio->get_sample(4), audio->get_sample(5), audio->get_sample(6));
             already_logged_first_audio_signal = true;
         }
+        tick++;
+        tick %= 33;
+#ifdef DEBUG
+        if (tick == 0) {
+            std::cout << "(~) ticking... current premise: " <<
+                " DIMMER:  " << DMX_DIMMER <<
+                " GAIN:  " << GAIN <<
+
+                " TWIST:  " << TWIST <<
+                " RESONANCE:  " << RESONANCE <<
+
+                " COLOR:  " << COLOR <<
+                " ACCENT:  " << ACCENT <<
+
+                " MOVEMENT:  " << MOVEMENT <<
+                " CHAOS:  " << CHAOS <<
+                "\n";
+        }
+#endif
         auto equalized = equalizer->equalize(mv(audio));
         auto stft = fourier_transform->stft(mv(equalized));
         if (stft == nullptr) {
@@ -108,6 +139,43 @@ private:
 
 public:
     void activate() {
+#ifdef QUETZAL
+        if (heading_arbiter->ready()) {
+            auto heading = heading_arbiter->take();
+
+            DMX_DIMMER = floor(255 * heading->fader_activations[0]);
+            GAIN = 10 * heading->fader_activations[1];
+
+            TWIST = 10 * heading->fader_activations[2];
+            RESONANCE = 10 * heading->fader_activations[3];
+
+            COLOR = 10 * heading->fader_activations[4];
+            ACCENT = 10 * heading->fader_activations[5];
+
+            MOVEMENT = 10 * heading->fader_activations[6];
+            CHAOS = 10 * heading->fader_activations[7];
+
+            Impressions new_impression_choice;
+            auto all_unpressed = true;
+            for (int button_index = 0; button_index < heading->button_states.size(); button_index++) {
+                if (heading->button_states[button_index]) {
+                    if (button_index == 0) {
+                        new_impression_choice = variegation;
+                    } else if (button_index == 1) {
+                        new_impression_choice = fireflies;
+                    } else {
+                        new_impression_choice = variegation;
+                    }
+                    all_unpressed = false;
+                }
+            }
+
+            if (!all_unpressed) {
+                cosmos.pop_back();
+                cosmos.push_back(mkuptr<Cosmology>(render_width, render_height, STFT_SIZE, new_impression_choice));
+            }
+        }
+#endif
         while (audio_input->ring_buffer.next_signal_is_ready()) {
             process_input();
         }
@@ -139,7 +207,7 @@ public:
                 auto frame = rig->interpret(*lattice);
                 auto quetzal_packet = mkuptr<QuetzalPacket>(*frame);
                 quetzal->send(mv(quetzal_packet));
-        }
+            }
 #endif
 #ifdef QUETZAL_KEYHOLE
                 auto quetzal_packet = mkuptr<QuetzalPacket>(*lattice);
@@ -172,15 +240,6 @@ void bootstrap() {
     spdlog::info("(~) dimensions");
 
     spdlog::info("( ) acoustics");
-#ifdef WASM
-    float gain = 1.0;
-#endif
-#ifdef MAC
-    float gain = 1.0;
-#endif
-#ifdef QUETZAL
-    float gain = 1.0;
-#endif
 #ifdef SDL_AUDIO
     SDL_Init(SDL_INIT_AUDIO);
     audio_input = mkuptr<SDLAudioInput>(FFT_FRAME_SIZE);
@@ -188,13 +247,13 @@ void bootstrap() {
 #ifdef PORT_AUDIO
     audio_input = mkuptr<PortaudioInput>(FFT_FRAME_SIZE);
 #endif
-    equalizer = mkuptr<Equalizer>(gain);
+    equalizer = mkuptr<Equalizer>();
     fourier_transform = mkuptr<FourierTransform>();
     spdlog::info("(~) acoustics");
 
     spdlog::info("( ) cosmos");
 #ifdef QUETZAL
-    cosmos.push_back(mkuptr<Cosmology>(render_width, render_height, STFT_SIZE, Impressions::toroidaloids));
+    cosmos.push_back(mkuptr<Cosmology>(render_width, render_height, STFT_SIZE, Impressions::helix));
 #else
     cosmos.push_back(mkuptr<Cosmology>(render_width, render_height, STFT_SIZE, Impressions::spherics));
 #endif
@@ -221,14 +280,53 @@ void bootstrap() {
     texture_cache = mkuptr<TextureCache>();
 #endif
 #ifdef MAC
-    fascia = mkuptr<Fascia>(*equalizer);
+    fascia = mkuptr<Fascia>();
 #endif
 #ifdef QUETZAL
+    spdlog::info("initializing pigpio");
+    auto init_result = gpioInitialise();
+    if (init_result < 0) {
+        spdlog::error("failed to initialize pigpio - failed with error code: {}", init_result);
+    }
     rig = mkuptr<Rig>();
-    auto vivid = mkuptr<Vivid>(Coordinate{0, 0}, Coordinate{50, 2}, 1);
-    rig->add_fixture(mv(vivid));
-    vivid = mkuptr<Vivid>(Coordinate{0, 3}, Coordinate{50, 4}, 33);
-    rig->add_fixture(mv(vivid));
+
+    uptr<Sixpar> sixpar;
+    sixpar = mkuptr<Sixpar>(Coordinate{0, 0}, 1);
+    rig->add_fixture(mv(sixpar));
+    sixpar = mkuptr<Sixpar>(Coordinate{1, 0}, 8);
+    rig->add_fixture(mv(sixpar));
+    sixpar = mkuptr<Sixpar>(Coordinate{2, 0}, 15);
+    rig->add_fixture(mv(sixpar));
+    sixpar = mkuptr<Sixpar>(Coordinate{3, 0}, 22);
+    rig->add_fixture(mv(sixpar));
+    sixpar = mkuptr<Sixpar>(Coordinate{4, 0}, 29);
+    rig->add_fixture(mv(sixpar));
+    sixpar = mkuptr<Sixpar>(Coordinate{5, 0}, 36);
+    rig->add_fixture(mv(sixpar));
+    sixpar = mkuptr<Sixpar>(Coordinate{6, 0}, 43);
+    rig->add_fixture(mv(sixpar));
+    sixpar = mkuptr<Sixpar>(Coordinate{7, 0}, 50);
+    rig->add_fixture(mv(sixpar));
+    sixpar = mkuptr<Sixpar>(Coordinate{8, 0}, 57);
+    rig->add_fixture(mv(sixpar));
+    sixpar = mkuptr<Sixpar>(Coordinate{9, 0}, 64);
+    rig->add_fixture(mv(sixpar));
+    sixpar = mkuptr<Sixpar>(Coordinate{10, 0}, 71);
+    rig->add_fixture(mv(sixpar));
+    sixpar = mkuptr<Sixpar>(Coordinate{11, 0}, 78);
+    rig->add_fixture(mv(sixpar));
+    sixpar = mkuptr<Sixpar>(Coordinate{12, 0}, 85);
+    rig->add_fixture(mv(sixpar));
+    sixpar = mkuptr<Sixpar>(Coordinate{13, 0}, 92);
+    rig->add_fixture(mv(sixpar));
+    sixpar = mkuptr<Sixpar>(Coordinate{14, 0}, 99);
+    rig->add_fixture(mv(sixpar));
+    sixpar = mkuptr<Sixpar>(Coordinate{15, 0}, 106);
+    rig->add_fixture(mv(sixpar));
+
+    heading_arbiter = mksptr<Arbiter<Heading>>();
+    helm_bond = mkuptr<HelmBond>(heading_arbiter);
+    volitia_thread = Circlet::begin(mv(helm_bond));
     quetzal = mkuptr<Quetzal>();
 #endif
     spdlog::info("(~) optics");

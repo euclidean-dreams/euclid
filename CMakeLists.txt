@@ -73,7 +73,9 @@ if (quetzal_dmx OR quetzal_keyhole)
             src/optics/quetzal.cpp src/optics/quetzal.h
             src/optics/dmx/rig.h
             src/acoustics/portaudio_input.h
-            src/optics/dmx/vivid.h src/optics/dmx/vivid.cpp
+            src/optics/dmx/vivid.h
+            src/volitia/helm_bond.h
+            src/optics/dmx/sixpar.h
     )
 endif ()
 
@@ -170,4 +172,8 @@ if (kfr)
     add_compile_definitions(KFR_FFT)
 else ()
     add_compile_definitions(KISS_FFT)
+endif ()
+
+if (debug)
+    add_compile_definitions(DEBUG)
 endif ()

@@ -13,20 +13,17 @@
 #endif
 #define BAUDRATE (8 * 1000 * 1000)
 
+#define SPI_CHIP_SELECT_CHANNEL 0
+
 namespace euclid {
 SPIConnection::SPIConnection(sptr<Arbiter<QuetzalPacket>> observation_arbiter)
     : send_buffer{},
       observation_arbiter{mv(observation_arbiter)} {
     spdlog::info("( ) spi connection");
-    spdlog::info("initializing pigpio");
-    auto init_result = gpioInitialise();
-    if (init_result < 0) {
-        spdlog::error("failed to initialize pigpio - failed with error code: {}", init_result);
-    }
 
     spdlog::info("opening SPI connection");
     send_buffer.resize(SPI_PACKET_SIZE, 0);
-    spi_handle = spiOpen(0, BAUDRATE, 0);
+    spi_handle = spiOpen(SPI_CHIP_SELECT_CHANNEL, BAUDRATE, 0);
     if (spi_handle < 0) {
         spdlog::error("failed to open spi connection, error code: {}", spi_handle);
     }

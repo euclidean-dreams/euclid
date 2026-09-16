@@ -1,8 +1,7 @@
 #include "fascia.h"
 
 namespace euclid {
-
-Fascia::Fascia(Equalizer &equalizer) : equalizer{equalizer} {
+Fascia::Fascia() {
     TTF_Init();
     font = TTF_OpenFont("./assets/DMSans-Bold.ttf", 25);
 }
@@ -28,9 +27,9 @@ void Fascia::handle_events() {
             if (symbol == SDLK_SPACE) {
                 display_fascia = !display_fascia;
             } else if (symbol == SDLK_q) {
-                equalizer.nudge_gain(0.1 * multiplier);
+                GAIN = embind_flt(0.01, GAIN + 0.1 * multiplier, 99999);
             } else if (symbol == SDLK_a) {
-                equalizer.nudge_gain(-0.1 * multiplier);
+                GAIN = embind_flt(0.01, GAIN - 0.1 * multiplier, 99999);
             } else if (symbol == SDLK_w) {
                 MOVEMENT = embind_flt(0.01, MOVEMENT + 0.1 * multiplier, 99999);
             } else if (symbol == SDLK_s) {
@@ -51,10 +50,14 @@ void Fascia::handle_events() {
                 CHAOS = embind_flt(0.01, CHAOS + 0.1 * multiplier, 99999);
             } else if (symbol == SDLK_h) {
                 CHAOS = embind_flt(0.01, CHAOS - 0.1 * multiplier, 99999);
-            } else if (symbol == SDLK_p) {
-                COLOR = cyclic_embind(0, COLOR + 1 * multiplier, HSL_HUE_MAX);
-            } else if (symbol == SDLK_l) {
-                COLOR = cyclic_embind(0, COLOR - 1 * multiplier, HSL_HUE_MAX);
+            } else if (symbol == SDLK_u) {
+                COLOR = cyclic_embind(0, COLOR + 0.1 * multiplier, 10);
+            } else if (symbol == SDLK_j) {
+                COLOR = cyclic_embind(0, COLOR - 0.1 * multiplier, 10);
+            } else if (symbol == SDLK_i) {
+                ACCENT = embind_flt(0.01, ACCENT + 0.1 * multiplier, 99999);
+            } else if (symbol == SDLK_k) {
+                ACCENT = embind_flt(0.01, ACCENT - 0.1 * multiplier, 99999);
             }
         }
     }
@@ -67,13 +70,14 @@ uptr<Canvas> Fascia::observe() {
         auto vertical_offset_increment = render_height / 22;
         vect<std::string> lines;
         lines.push_back("Knobs and Dials:");
-        lines.push_back("[q|a] gain ~ " + std::to_string(equalizer.get_gain()));
+        lines.push_back("[q|a] gain ~ " + std::to_string(GAIN));
         lines.push_back("[w|s] movement ~ " + std::to_string(MOVEMENT));
         lines.push_back("[e|d] magnitude ~ " + std::to_string(MAGNITUDE));
         lines.push_back("[r|f] resonance ~ " + std::to_string(RESONANCE));
         lines.push_back("[t|g] twist ~ " + std::to_string(TWIST));
         lines.push_back("[y|h] chaos ~ " + std::to_string(CHAOS));
-        lines.push_back("[p|l] color ~ " + std::to_string(COLOR));
+        lines.push_back("[u|j] color ~ " + std::to_string(COLOR));
+        lines.push_back("[i|k] accent ~ " + std::to_string(COLOR));
         lines.push_back("(~) please enjoy!");
 
         auto vertical_offset = horizontal_offset;
@@ -94,5 +98,4 @@ void Fascia::draw_text(Canvas &canvas, std::string &text, SDL_Color color, Coord
     SDL_FreeSurface(surface);
     SDL_DestroyTexture(text_texture);
 }
-
 }
