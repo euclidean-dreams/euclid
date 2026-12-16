@@ -16,10 +16,11 @@
 #define SPI_CHIP_SELECT_CHANNEL 0
 
 namespace euclid {
-SPIConnection::SPIConnection(sptr<Arbiter<QuetzalPacket>> observation_arbiter)
+SPIConnection::SPIConnection(sptr<Arbiter<QuetzalPacket>> observation_arbiter, sptr<Arbiter<Heading>> heading_arbiter)
     : send_buffer{},
       receive_buffer{},
-      observation_arbiter{mv(observation_arbiter)} {
+      observation_arbiter{mv(observation_arbiter)},
+      heading_arbiter{mv(heading_arbiter)} {
     spdlog::info("( ) spi connection");
 
     spdlog::info("opening SPI connection");
@@ -126,7 +127,19 @@ void SPIConnection::activate() {
         for (auto &sample: quetzal_packet->samples) {
             spi_packet.push_back(sample);
         }
-        exchange(spi_packet);
+        auto reception = exchange(spi_packet);
+
+        auto heading = mkuptr<Heading>();
+        auto activation = scflt(reception[0]) / 255;
+        heading->add_fader_activation(0);
+        heading->add_fader_activation(activation);
+        heading->add_fader_activation(0.1);
+        heading->add_fader_activation(0.1);
+        heading->add_fader_activation(0.1);
+        heading->add_fader_activation(0.1);
+        heading->add_fader_activation(0.1);
+        heading->add_fader_activation(0.1);
+        heading_arbiter->give(mv(heading));
     }
 }
 
@@ -134,10 +147,10 @@ uint64_t SPIConnection::get_tick_interval() {
     return FRAME_RATE;
 }
 
-Quetzal::Quetzal() :
+Quetzal::Quetzal(sptr<Arbiter<Heading>> heading_arbiter) :
     observation_arbiter{} {
     observation_arbiter = mksptr<Arbiter<QuetzalPacket>>();
-    auto spi_connection = mkuptr<SPIConnection>(observation_arbiter);
+    auto spi_connection = mkuptr<SPIConnection>(observation_arbiter, heading_arbiter);
     spi_thread = Circlet::begin(mv(spi_connection));
 }
 

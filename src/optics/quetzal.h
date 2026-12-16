@@ -1,6 +1,7 @@
 #pragma once
 
 #include "paradigm.h"
+#include "volitia/helm_bond.h"
 
 namespace euclid {
 class QuetzalPacket : public Name {
@@ -33,12 +34,13 @@ private:
     vect<char> receive_buffer;
     int spi_handle;
     sptr<Arbiter<QuetzalPacket>> observation_arbiter;
+    sptr<Arbiter<Heading>> heading_arbiter;
     uint8_t header_index = 0;
 
     vect<uint8_t> exchange(vect<uint8_t> &transmission);
 
 public:
-    SPIConnection(sptr<Arbiter<QuetzalPacket>> observation_arbiter);
+    SPIConnection(sptr<Arbiter<QuetzalPacket>> observation_arbiter, sptr<Arbiter<Heading>> heading_arbiter);
 
     void activate() override;
 
@@ -51,7 +53,7 @@ private:
     uptr<std::thread> spi_thread;
 
 public:
-    Quetzal();
+    Quetzal(sptr<Arbiter<Heading>> heading_arbiter);
 
     void send(uptr<QuetzalPacket> packet);
 };

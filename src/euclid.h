@@ -43,7 +43,6 @@
 
 #include <pigpio.h>
 #include "optics/dmx/rig.h"
-#include "optics/dmx/vivid.h"
 #include "optics/quetzal.h"
 #include "volitia/helm_bond.h"
 
@@ -327,7 +326,7 @@ void bootstrap() {
     heading_arbiter = mksptr<Arbiter<Heading>>();
     helm_bond = mkuptr<HelmBond>(heading_arbiter);
     volitia_thread = Circlet::begin(mv(helm_bond));
-    quetzal = mkuptr<Quetzal>();
+    quetzal = mkuptr<Quetzal>(heading_arbiter);
 #endif
     spdlog::info("(~) optics");
     spdlog::info("(~) Initialized euclid");
