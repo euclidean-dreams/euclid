@@ -18,18 +18,21 @@
 namespace euclid {
 SPIConnection::SPIConnection(sptr<Arbiter<QuetzalPacket>> observation_arbiter)
     : send_buffer{},
+      receive_buffer{},
       observation_arbiter{mv(observation_arbiter)} {
     spdlog::info("( ) spi connection");
 
     spdlog::info("opening SPI connection");
     send_buffer.resize(SPI_PACKET_SIZE, 0);
-    spi_handle = spiOpen(SPI_CHIP_SELECT_CHANNEL, BAUDRATE, 0);
+    receive_buffer.resize(SPI_PACKET_SIZE, 0);
+    uint32_t flags = 3;
+    spi_handle = spiOpen(SPI_CHIP_SELECT_CHANNEL, BAUDRATE, flags);
     if (spi_handle < 0) {
         spdlog::error("failed to open spi connection, error code: {}", spi_handle);
     }
 
     spdlog::info("offering SPI salutation!");
-    vect<unsigned char> salutation;
+    vect<uint8_t> salutation;
     salutation.reserve(SPI_PACKET_SIZE);
     salutation.push_back(1);
     salutation.push_back(2);
@@ -74,16 +77,20 @@ SPIConnection::SPIConnection(sptr<Arbiter<QuetzalPacket>> observation_arbiter)
         salutation.push_back(0);
         salutation.push_back(0);
     }
-    send(salutation.data());
+    exchange(salutation);
     spdlog::info("(*) spi connection");
 }
 
-void SPIConnection::send(const unsigned char *data) {
-    std::memcpy(send_buffer.data(), data, SPI_PACKET_SIZE);
-    auto spiResult = spiWrite(spi_handle, send_buffer.data(), SPI_PACKET_SIZE);
+vect<uint8_t> SPIConnection::exchange(vect<uint8_t> &transmission) {
+    std::memcpy(send_buffer.data(), transmission.data(), SPI_PACKET_SIZE);
+    auto spiResult = spiXfer(spi_handle, send_buffer.data(), receive_buffer.data(), SPI_PACKET_SIZE);
     if (spiResult != SPI_PACKET_SIZE) {
         spdlog::info("spi write failed, error code: {}", spiResult);
     }
+    vect<uint8_t> reception;
+    reception.reserve(SPI_PACKET_SIZE);
+    std::memcpy(reception.data(), receive_buffer.data(), SPI_PACKET_SIZE);
+    return reception;
 }
 
 void SPIConnection::activate() {
@@ -119,7 +126,7 @@ void SPIConnection::activate() {
         for (auto &sample: quetzal_packet->samples) {
             spi_packet.push_back(sample);
         }
-        send(spi_packet.data());
+        exchange(spi_packet);
     }
 }
 

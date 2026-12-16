@@ -29,12 +29,13 @@ public:
 
 class SPIConnection : public Circlet {
 private:
-    std::vector<char> send_buffer;
+    vect<char> send_buffer;
+    vect<char> receive_buffer;
     int spi_handle;
     sptr<Arbiter<QuetzalPacket>> observation_arbiter;
     uint8_t header_index = 0;
 
-    void send(const unsigned char *data);
+    vect<uint8_t> exchange(vect<uint8_t> &transmission);
 
 public:
     SPIConnection(sptr<Arbiter<QuetzalPacket>> observation_arbiter);
