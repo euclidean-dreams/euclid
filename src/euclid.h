@@ -254,7 +254,7 @@ void bootstrap() {
 #ifdef QUETZAL
     cosmos.push_back(mkuptr<Cosmology>(render_width, render_height, STFT_SIZE, Impressions::helix));
 #else
-    cosmos.push_back(mkuptr<Cosmology>(render_width, render_height, STFT_SIZE, Impressions::spherics));
+    cosmos.push_back(mkuptr<Cosmology>(render_width, render_height, STFT_SIZE, Impressions::seaside));
 #endif
     spdlog::info("(~) cosmos");
 
