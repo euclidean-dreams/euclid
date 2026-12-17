@@ -129,6 +129,7 @@ void SPIConnection::activate() {
         }
         auto reception = exchange(spi_packet);
 
+#ifndef QUETZAL_DMX
         auto heading = mkuptr<Heading>();
         auto activation = scflt(reception[0]) / 255;
         heading->add_fader_activation(0);
@@ -140,6 +141,7 @@ void SPIConnection::activate() {
         heading->add_fader_activation(0.1);
         heading->add_fader_activation(0.1);
         heading_arbiter->give(mv(heading));
+#endif
     }
 }
 

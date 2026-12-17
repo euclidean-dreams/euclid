@@ -287,6 +287,10 @@ void bootstrap() {
     if (init_result < 0) {
         spdlog::error("failed to initialize pigpio - failed with error code: {}", init_result);
     }
+    heading_arbiter = mksptr<Arbiter<Heading>>();
+    quetzal = mkuptr<Quetzal>(heading_arbiter);
+
+#ifdef QUETZAL_DMX
     rig = mkuptr<Rig>();
 
     uptr<Sixpar> sixpar;
@@ -323,10 +327,10 @@ void bootstrap() {
     sixpar = mkuptr<Sixpar>(Coordinate{15, 0}, 106);
     rig->add_fixture(mv(sixpar));
 
-    heading_arbiter = mksptr<Arbiter<Heading>>();
     helm_bond = mkuptr<HelmBond>(heading_arbiter);
     volitia_thread = Circlet::begin(mv(helm_bond));
-    quetzal = mkuptr<Quetzal>(heading_arbiter);
+#endif
+
 #endif
     spdlog::info("(~) optics");
     spdlog::info("(~) Initialized euclid");
